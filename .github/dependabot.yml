@@ -16,7 +16,13 @@ updates:
     groups:
       maven-plugins:
         patterns:
-          - "*"
+          - "org.apache.maven.plugins:*"
+          - "org.codehaus.mojo:*"
+          - "*:*-maven-plugin"
       dependencies:
         patterns:
           - "*"
+        exclude-patterns:
+          - "org.apache.maven.plugins:*"
+          - "org.codehaus.mojo:*"
+          - "*:*-maven-plugin"

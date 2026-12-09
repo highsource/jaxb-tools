@@ -66,8 +66,8 @@ import static com.sun.codemodel.JExpr.lit;
  * </pre>
  *
  * The default ToStringStyle adopted by this plugin is MULTI_LINE_STYLE.
- *
- * Equals options:
+ * <p>
+ * Equals options (needs 3.6+ commons-lang3 to activate) :
  * <pre>
  * -Xcommons-lang:equalsTestTransients=TRUE|FALSE (default: FALSE)
  * -Xcommons-lang:equalsTestRecursive=TRUE|FALSE (default: FALSE)
@@ -138,7 +138,7 @@ public class XjcCommonsLangPlugin extends Plugin
             + "]\n"
             + " Note: custom ToStringStyle class is needed if you wish to turn off setUseIdentityHashCode on top of MULTI_LINE_STYLE\n"
             + "\n"
-            + " Equals options:\n"
+            + " Equals options (needs commons-lang3 3.6+ to work):\n"
             + "  -Xcommons-lang:equalsTestTransients=TRUE|FALSE (default: FALSE)\n"
             + "  -Xcommons-lang:equalsTestRecursive=TRUE|FALSE (default: FALSE)\n"
             + " NOTE: \n"

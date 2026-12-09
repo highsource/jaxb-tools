@@ -84,7 +84,7 @@ class XjcCommonsLangPluginTest {
             + "]\n"
             + " Note: custom ToStringStyle class is needed if you wish to turn off setUseIdentityHashCode on top of MULTI_LINE_STYLE\n"
             + "\n"
-            + " Equals options:\n"
+            + " Equals options (needs commons-lang3 3.6+ to work):\n"
             + "  -Xcommons-lang:equalsTestTransients=TRUE|FALSE (default: FALSE)\n"
             + "  -Xcommons-lang:equalsTestRecursive=TRUE|FALSE (default: FALSE)\n"
             + " NOTE: \n"

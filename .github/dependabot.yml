@@ -13,6 +13,10 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
+    ignore:
+      # 4.0.0+ needs jdk17 and mvn 4
+      - dependency-name: "org.codehaus.plexus:plexus-utils"
+        versions: [ "[4.0.0)" ]
     groups:
       maven-plugins:
         patterns:

@@ -10,16 +10,10 @@ updates:
           - "*"
 
   - package-ecosystem: "maven"
-    directory: "**/po-2.3"
-    schedule:
-      interval: "daily"
-    ignore:
-      - dependency-name: "jakarta.xml.bind:jakarta.xml.bind-api"
-      - dependency-name: "org.glassfish.jaxb:jaxb-runtime"
-      - dependency-name: "org.jvnet.jaxb:jaxb-maven-plugin"
-
-  - package-ecosystem: "maven"
-    directory: "**/javax"
+    directories:
+      - "/jaxb-plugins-parent/tests/po-2.3"
+      - "/maven-plugin/tests/po-2.3"
+      - "/maven-plugin/tests/po-multi-specversion/javax"
     schedule:
       interval: "daily"
     ignore:

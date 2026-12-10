@@ -19,6 +19,7 @@ from previous releases to newers one.
 ## Compatibility and Java Versions
 | Version                 | Maven       | JDK  | JAXB | JPA (HyperJaxb3)  |
 |-------------------------|:------------|:----:|:----:|:-----------------:|
+| 4.1.0 (next)            | 3.1.0       |  17  | 4.1  |        3.2 - 4.0 ?        |
 | From 4.0.2              | 3.1.0       |  11  | 4.0  |        3.1        |
 | 4.0.0                   | 2.x and 3.x |  11  | 4.0  |        3.1        |
 | From 3.0.2 until 4.0.0  | 3.1.0       |  8   | 3.0  |        3.0        |

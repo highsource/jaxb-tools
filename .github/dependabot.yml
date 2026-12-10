@@ -10,12 +10,22 @@ updates:
           - "*"
 
   - package-ecosystem: "maven"
-    directory: "/jaxb-plugins-parent/tests/po-2.3"
+    directory: "**/po-2.3"
     schedule:
       interval: "daily"
     ignore:
       - dependency-name: "jakarta.xml.bind:jakarta.xml.bind-api"
       - dependency-name: "org.glassfish.jaxb:jaxb-runtime"
+      - dependency-name: "org.jvnet.jaxb:jaxb-maven-plugin"
+
+  - package-ecosystem: "maven"
+    directory: "**/javax"
+    schedule:
+      interval: "daily"
+    ignore:
+      - dependency-name: "jakarta.xml.bind:jakarta.xml.bind-api"
+      - dependency-name: "org.glassfish.jaxb:jaxb-runtime"
+      - dependency-name: "org.jvnet.jaxb:jaxb-maven-plugin"
 
   - package-ecosystem: "maven"
     directory: "/"

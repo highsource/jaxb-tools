@@ -31,7 +31,7 @@ jobs:
     - name: Download Maven 4
       if: steps.cache-maven4.outputs.cache-hit != 'true'
       run: |
-        wget https://archive.apache.org/dist/maven/maven-4/{{ env.MAVEN4_VERSION }}/binaries/apache-maven-{{ env.MAVEN4_VERSION }}-bin.tar.gz
+        wget https://archive.apache.org/dist/maven/maven-4/${{ env.MAVEN4_VERSION }}/binaries/apache-maven-${{ env.MAVEN4_VERSION }}-bin.tar.gz
         sudo mkdir -p /opt/maven4
         sudo tar xzf apache-maven-${{ env.MAVEN4_VERSION }}-bin.tar.gz -C /opt/maven4 --strip-components=1
     - name: Resolve all project dependencies & plugins

@@ -47,7 +47,6 @@
     </developer>
   </developers>
   <modules>
-    <module>jaxb-bom-parent</module> <!-- deprecated, to be removed after next release -->
     <module>jaxb-tools-bom-parent</module>
     <module>jaxb-annotate-parent</module>
     <module>jaxb-annox-parent</module>
@@ -58,7 +57,7 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <jdk.version>17</jdk.version>
-    <project.build.outputTimestamp>2026-01-26T22:02:09Z</project.build.outputTimestamp>
+    <project.build.outputTimestamp>2026-06-05T15:43:01Z</project.build.outputTimestamp>
 
     <!-- used by maven-plugin prerequisites -->
     <maven.minimal.version>3.1.0</maven.minimal.version>
@@ -70,10 +69,8 @@
 
     <!-- Dependencies versions -->
     <ant.version>1.10.18</ant.version>
-    <jaxb.version>4.0.8</jaxb.version>
+    <jaxb.version>4.0.10</jaxb.version>
 
-    <commons-beanutils.version>1.11.0</commons-beanutils.version>
-    <commons-collections.version>3.2.2</commons-collections.version>
     <commons-lang3.version>3.22.0</commons-lang3.version>
     <hamcrest.version>3.0</hamcrest.version>
     <hibernate-search.version>5.11.12.Final</hibernate-search.version>
@@ -181,7 +178,7 @@
               <localCheckout>true</localCheckout>
               <tagNameFormat>@{project.version}</tagNameFormat>
               <autoVersionSubmodules>true</autoVersionSubmodules>
-              <goals>clean package deploy</goals>
+              <goals>clean deploy</goals>
             </configuration>
           </plugin>
           <plugin>
@@ -359,26 +356,6 @@
       </dependency>
 
       <!-- Commons -->
-      <dependency>
-        <groupId>commons-beanutils</groupId>
-        <artifactId>commons-beanutils</artifactId>
-        <version>${commons-beanutils.version}</version>
-        <exclusions>
-          <exclusion>
-            <groupId>commons-logging</groupId>
-            <artifactId>commons-logging</artifactId>
-          </exclusion>
-          <exclusion>
-            <groupId>commons-collections</groupId>
-            <artifactId>commons-collections</artifactId>
-          </exclusion>
-        </exclusions>
-      </dependency>
-      <dependency>
-        <groupId>commons-collections</groupId>
-        <artifactId>commons-collections</artifactId>
-        <version>${commons-collections.version}</version>
-      </dependency>
       <dependency>
         <groupId>org.apache.commons</groupId>
         <artifactId>commons-lang3</artifactId>
@@ -719,6 +696,17 @@
           <groupId>org.apache.felix</groupId>
           <artifactId>maven-bundle-plugin</artifactId>
           <version>6.2.0</version>
+          <configuration>
+            <instructions>
+              <Export-Package>
+                org.jvnet.jaxb.*
+              </Export-Package>
+              <Import-Package>
+                *
+              </Import-Package>
+              <_noextraheaders>true</_noextraheaders>
+            </instructions>
+          </configuration>
         </plugin>
         <plugin>
           <groupId>org.ec4j.maven</groupId>

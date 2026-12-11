@@ -35,7 +35,7 @@ jobs:
         sudo mkdir -p /opt/maven4
         sudo tar xzf apache-maven-${{ env.MAVEN4_VERSION }}-bin.tar.gz -C /opt/maven4 --strip-components=1
     - name: Resolve all project dependencies & plugins
-      run: mvn -Pall,sonatype-oss-release,release-dry-run,release -Dgpg.skip -DskipTests dependency:go-offline org.apache.felix:maven-bundle-plugin:manifest surefire:test test-compile -DexcludeArtifactIds=lifecycle-mapping
+      run: mvn -Ptests,sonatype-oss-release,release-dry-run -Dgpg.skip -DskipTests dependency:go-offline org.apache.felix:maven-bundle-plugin:manifest surefire:test test-compile -DexcludeArtifactIds=lifecycle-mapping
 
   build_and_test:
     needs: warmup

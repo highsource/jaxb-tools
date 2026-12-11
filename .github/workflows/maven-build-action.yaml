@@ -24,7 +24,7 @@ jobs:
         cache: 'maven'
     - name: Cache Maven 4
       id: cache-maven4
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: /opt/maven4
         key: maven4-${{ env.MAVEN4_VERSION }}
@@ -83,7 +83,7 @@ jobs:
         cache: 'maven'
     - name: Restore Maven 4 Cache
       id: cache-maven4
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: /opt/maven4
         key: maven4-${{ env.MAVEN4_VERSION }}

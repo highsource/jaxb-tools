@@ -43,6 +43,13 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v7
 
+    - name: Setup JDK 21 & Maven Cache
+      uses: actions/setup-java@v6
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: 'maven'
+
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
       uses: github/codeql-action/init@v4

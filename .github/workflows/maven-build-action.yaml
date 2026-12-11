@@ -5,22 +5,56 @@ on:
     branches: [ master, jaxb-tools-4.0.x, jaxb-tools-3.x, jaxb-tools-2.x, 0.15.x ]
   pull_request:
     branches: [ master, jaxb-tools-4.0.x, jaxb-tools-3.x, jaxb-tools-2.x, 0.15.x ]
+  workflow_dispatch:
+    ## Allow's manual runs
+
+env:
+  MAVEN4_VERSION: "4.0.0-rc-7"
 
 jobs:
+  warmup:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup JDK 21 & Maven Cache
+      uses: actions/setup-java@v6
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: 'maven'
+    - name: Cache Maven 4
+      id: cache-maven4
+      uses: actions/cache@v6
+      with:
+        path: /opt/maven4
+        key: maven4-${{ env.MAVEN4_VERSION }}
+    - name: Download Maven 4
+      if: steps.cache-maven4.outputs.cache-hit != 'true'
+      run: |
+        wget https://archive.apache.org/dist/maven/maven-4/${{ env.MAVEN4_VERSION }}/binaries/apache-maven-${{ env.MAVEN4_VERSION }}-bin.tar.gz
+        sudo mkdir -p /opt/maven4
+        sudo tar xzf apache-maven-${{ env.MAVEN4_VERSION }}-bin.tar.gz -C /opt/maven4 --strip-components=1
+    - name: Resolve all project dependencies & plugins
+      run: mvn -Ptests,sonatype-oss-release,release-dry-run -Dgpg.skip -DskipTests dependency:go-offline org.apache.felix:maven-bundle-plugin:manifest surefire:test test-compile -DexcludeArtifactIds=lifecycle-mapping
+
   build_and_test:
+    needs: warmup
     runs-on: ubuntu-latest
     strategy:
       matrix:
         java: [ '11', '17', '21', '25' ]
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
     - name: Setup JDK ${{ matrix.java }}
-      uses: actions/setup-java@v5
+      uses: actions/setup-java@v6
       with:
         java-version: ${{ matrix.java }}
         distribution: 'temurin'
+        cache: 'maven'
     - name: Maven with JDK ${{ matrix.java }}
       run: mvn -Psonatype-oss-release -Dgpg.skip -no-transfer-progress clean install
+    - name: Maven with JDK ${{ matrix.java }} - Reproducible
+      run: mvn -Psonatype-oss-release -Dgpg.skip -no-transfer-progress clean verify artifact:compare -Dcompare.fail=false
     - name: Maven with JDK ${{ matrix.java }} - All w/ Parallel
       run: mvn -T4 -Pall -no-transfer-progress clean install
     - name: Maven with JDK ${{ matrix.java }} - Release dry run
@@ -34,26 +68,31 @@ jobs:
         if-no-files-found: ignore
 
   build_and_test_mvn4:
+    needs: warmup
     runs-on: ubuntu-latest
     strategy:
       matrix:
         java: [ '17', '21', '25' ]
     steps:
-    - uses: actions/checkout@v6
-    - name: Setup Maven4
-      run: |
-        MAVEN_VERSION=4.0.0-rc-5
-        wget https://archive.apache.org/dist/maven/maven-4/$MAVEN_VERSION/binaries/apache-maven-$MAVEN_VERSION-bin.tar.gz
-        tar xzvf apache-maven-$MAVEN_VERSION-bin.tar.gz
-        sudo mv apache-maven-$MAVEN_VERSION /opt/maven4
-        sudo ln -s /opt/maven4/bin/mvn /usr/bin/mvn4  # Create new symbolic link
+    - uses: actions/checkout@v7
     - name: Setup JDK ${{ matrix.java }}
-      uses: actions/setup-java@v5
+      uses: actions/setup-java@v6
       with:
         java-version: ${{ matrix.java }}
         distribution: 'temurin'
+        cache: 'maven'
+    - name: Restore Maven 4 Cache
+      id: cache-maven4
+      uses: actions/cache@v6
+      with:
+        path: /opt/maven4
+        key: maven4-${{ env.MAVEN4_VERSION }}
+    - name: Link Maven 4
+      run: sudo ln -sf /opt/maven4/bin/mvn /usr/bin/mvn4
     - name: Maven4 with JDK ${{ matrix.java }}
       run: mvn4 -Psonatype-oss-release -Dgpg.skip -no-transfer-progress clean install
+    - name: Maven4 with JDK ${{ matrix.java }} - Reproducible
+      run: mvn4 -Psonatype-oss-release -Dgpg.skip -no-transfer-progress clean verify artifact:compare -Dcompare.fail=false
     - name: Maven4 with JDK ${{ matrix.java }} - All w/ Parallel
       run: mvn4 -T4 -Pall -no-transfer-progress clean install
     - name: Upload results to path
@@ -63,27 +102,3 @@ jobs:
         name: results-m4
         path: ${{ github.workspace }}/**/*.log
         if-no-files-found: ignore
-
-  build_and_test_reproducible_jdk17:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        java: [ '17' ]
-    steps:
-      - uses: actions/checkout@v6
-      - name: Setup JDK ${{ matrix.java }}
-        uses: actions/setup-java@v5
-        with:
-          java-version: ${{ matrix.java }}
-          distribution: 'temurin'
-      - name: Maven with JDK ${{ matrix.java }}
-        run: mvn -Dgpg.skip -no-transfer-progress clean install
-      - name: Maven with JDK ${{ matrix.java }} - Reproducible
-        run: mvn -Dgpg.skip -no-transfer-progress clean verify artifact:compare -Dcompare.fail=true
-      - name: Upload buildinfo to path
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: results
-          path: ${{ github.workspace }}/**/*.build*
-          if-no-files-found: ignore

@@ -133,7 +133,7 @@ public class PropertyFieldAccessorFactory implements FieldAccessorFactory {
 			if (constantField != null) {
 				return JExpr.TRUE;
 			} else if (isRequiredCollectionAttribute()) {
-                return field.ne(JExpr._null());
+                return targetObject.ref(field).ne(JExpr._null());
             } else if (isSetter != null) {
 				return targetObject.invoke(isSetter);
 			} else {

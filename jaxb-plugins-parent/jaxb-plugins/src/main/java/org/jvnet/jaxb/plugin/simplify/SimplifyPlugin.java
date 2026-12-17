@@ -198,7 +198,7 @@ public class SimplifyPlugin extends AbstractParameterizablePlugin {
 			for (CTypeRef typeRef : property.getTypes()) {
 				final CElementPropertyInfo elementPropertyInfo = createElementPropertyInfo(
 						model, property, typeRef);
-				classInfo.getProperties().add(index++, elementPropertyInfo);
+				classInfo.addProperty(index++, elementPropertyInfo);
 			}
 			classInfo.getProperties().remove(property);
 		} else {
@@ -223,10 +223,10 @@ public class SimplifyPlugin extends AbstractParameterizablePlugin {
 			for (CElement element : property.getElements()) {
 				final CReferencePropertyInfo referencePropertyInfo = createReferencePropertyInfo(
 						model, property, element);
-				classInfo.getProperties().add(index++, referencePropertyInfo);
+                classInfo.addProperty(index++, referencePropertyInfo);
 			}
 			if (property.isMixed()) {
-				classInfo.getProperties().add(index++,
+                classInfo.addProperty(index++,
 						createContentReferencePropertyInfo(model, property));
 			}
 			classInfo.getProperties().remove(property);
@@ -270,11 +270,11 @@ public class SimplifyPlugin extends AbstractParameterizablePlugin {
 							"Unsupported CElement type [{0}].", element));
 				}
 				if (elementPropertyInfo != null) {
-					classInfo.getProperties().add(index++, elementPropertyInfo);
+                    classInfo.addProperty(index++, elementPropertyInfo);
 				}
 			}
 			if (property.isMixed()) {
-				classInfo.getProperties().add(index++,
+                classInfo.addProperty(index++,
 						createContentReferencePropertyInfo(model, property));
 			}
 			classInfo.getProperties().remove(property);

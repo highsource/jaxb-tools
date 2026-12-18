@@ -4,9 +4,10 @@
   xmlns:jaxb="https://jakarta.ee/xml/ns/jaxb"
   xmlns:xsd="http://www.w3.org/2001/XMLSchema"
   xmlns:xjc="http://java.sun.com/xml/ns/jaxb/xjc"
+  xmlns:legacy="http://jaxb2-commons.dev.java.net/basic/namespace-prefix"
   xmlns:namespace="urn:jaxb.jvnet.org:plugin:namespace-prefix"
 
-  jaxb:extensionBindingPrefixes="xjc">
+  jaxb:extensionBindingPrefixes="xjc legacy">
 
 	<jaxb:bindings schemaLocation="a.xsd">
 		<jaxb:schemaBindings>
@@ -16,6 +17,7 @@
 			<namespace:prefix name="a" />
 		</jaxb:bindings>
 	</jaxb:bindings>
+
 	<jaxb:bindings schemaLocation="b.xsd">
 		<jaxb:schemaBindings>
 			<jaxb:package name="org.jvnet.jaxb.test.namespace.b" />
@@ -25,6 +27,7 @@
       <namespace:prefix name="aprefix" namespaceURI="a" />
 		</jaxb:bindings>
 	</jaxb:bindings>
+
   <jaxb:bindings schemaLocation="c.xsd">
     <jaxb:schemaBindings>
       <jaxb:package name="org.jvnet.jaxb.test.namespace.c" />
@@ -35,5 +38,58 @@
       <namespace:prefix name="aprefix" namespaceURI="a" />
       <namespace:prefix name="bprefix" namespaceURI="b" />
     </jaxb:bindings>
+  </jaxb:bindings>
+
+  <jaxb:bindings schemaLocation="d.xsd">
+    <jaxb:schemaBindings>
+      <jaxb:package name="org.jvnet.jaxb.test.namespace.d"/>
+    </jaxb:schemaBindings>
+    <namespace:prefix name="aprefix" namespaceURI="a"/>
+  </jaxb:bindings>
+
+  <jaxb:bindings schemaLocation="e.xsd">
+    <jaxb:schemaBindings>
+      <jaxb:package name="org.jvnet.jaxb.test.namespace.e"/>
+    </jaxb:schemaBindings>
+    <namespace:prefix name=""/>
+    <namespace:prefix name="eprefix"/>
+  </jaxb:bindings>
+
+  <jaxb:bindings schemaLocation="f.xsd">
+    <jaxb:schemaBindings>
+      <jaxb:package name="org.jvnet.jaxb.test.namespace.f"/>
+    </jaxb:schemaBindings>
+    <namespace:prefix name="" namespaceURI=""/>
+    <namespace:prefix name="fprefix"/>
+  </jaxb:bindings>
+
+  <jaxb:bindings schemaLocation="g.xsd">
+    <jaxb:schemaBindings>
+      <jaxb:package name="org.jvnet.jaxb.test.namespace.g"/>
+    </jaxb:schemaBindings>
+  </jaxb:bindings>
+
+  <jaxb:bindings schemaLocation="l.xsd">
+    <jaxb:schemaBindings>
+      <jaxb:package name="org.jvnet.jaxb.test.namespace.combined"/>
+    </jaxb:schemaBindings>
+    <namespace:prefix name="lprefix"/>
+    <namespace:prefix name="mprefix" namespaceURI="m"/>
+  </jaxb:bindings>
+
+  <jaxb:bindings schemaLocation="m.xsd">
+    <jaxb:schemaBindings>
+      <jaxb:package name="org.jvnet.jaxb.test.namespace.combined"/>
+    </jaxb:schemaBindings>
+    <namespace:prefix name="lprefix" namespaceURI="l"/>
+  </jaxb:bindings>
+
+  <jaxb:bindings schemaLocation="n.xsd">
+    <jaxb:schemaBindings>
+      <jaxb:package name="org.jvnet.jaxb.test.namespace.n"/>
+    </jaxb:schemaBindings>
+    <legacy:prefix name="nprefix"/>
+    <legacy:prefix name="aprefix" namespaceURI="a"/>
+    <namespace:prefix name="bprefix" namespaceURI="b"/>
   </jaxb:bindings>
 </jaxb:bindings>

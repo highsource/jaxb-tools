@@ -3,10 +3,10 @@ package org.jvnet.jaxb.plugin.namespace_prefix;
 import jakarta.xml.bind.annotation.XmlNs;
 import jakarta.xml.bind.annotation.XmlSchema;
 import java.lang.reflect.Field;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,6 +34,8 @@ import com.sun.xml.xsom.impl.SchemaImpl;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.xml.sax.ErrorHandler;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
 
 /**
  * This plugin adds {@link jakarta.xml.bind.annotation.XmlNs} annotations to <i>package-info.java</i> files. Those annotations tells JAXB to generate XML schema's instances with specific namespaces
@@ -66,6 +68,8 @@ public class NamespacePrefixPlugin extends Plugin {
 
     private static Log logger = LogFactory.getLog(NamespacePrefixPlugin.class);
 
+    private boolean lax;
+
     @Override
     public String getOptionName() {
         return "Xnamespace-prefix";
@@ -73,7 +77,17 @@ public class NamespacePrefixPlugin extends Plugin {
 
     @Override
     public String getUsage() {
-        return "-Xnamespace-prefix : activate namespaces prefix customizations";
+        return "-Xnamespace-prefix : activate namespace prefix customizations\n"
+            + "  -Xnamespace-prefix:lax : warn and keep the first binding for conflicting prefixes";
+    }
+
+    @Override
+    public int parseArgument(Options options, String[] args, int index) {
+        if ("-Xnamespace-prefix:lax".equals(args[index])) {
+            lax = true;
+            return 1;
+        }
+        return 0;
     }
 
     @Override
@@ -88,7 +102,7 @@ public class NamespacePrefixPlugin extends Plugin {
     }
 
     @Override
-    public boolean run(final Outline outline, final Options options, final ErrorHandler errorHandler) {
+    public boolean run(final Outline outline, final Options options, final ErrorHandler errorHandler) throws SAXException {
 
         final JClass xmlNsClass = outline.getCodeModel().ref(XmlNs.class);
         final JClass xmlSchemaClass = outline.getCodeModel().ref(XmlSchema.class);
@@ -101,10 +115,10 @@ public class NamespacePrefixPlugin extends Plugin {
 
             // is there any prefix binding defined for the current package ?
             final Model packageModel = getPackageModel((PackageOutlineImpl) packageOutline);
-            final List<Pair> list = getPrefixBinding(packageModel, packageNamespaces);
+            final Map<String, String> bindings = getPrefixBindings(packageModel, packageNamespaces, p.name(), errorHandler);
             acknowledgePrefixAnnotations(packageModel);
 
-            if (list == null || list.isEmpty()) {
+            if (bindings.isEmpty()) {
                 // no prefix binding, nothing to do
                 continue;
             }
@@ -116,9 +130,7 @@ public class NamespacePrefixPlugin extends Plugin {
             }
 
             final JAnnotationArrayMember members = xmlSchemaAnnotation.paramArray("xmlns");
-            for (Pair pair : list) {
-                addNamespacePrefix(xmlNsClass, members, pair.getNamespace(), pair.getPrefix());
-            }
+            bindings.forEach((prefix, uri) -> addNamespacePrefix(xmlNsClass, members, uri, prefix));
         }
 
         return true;
@@ -154,16 +166,10 @@ public class NamespacePrefixPlugin extends Plugin {
         }
     }
 
-    /**
-     * This method detects prefixes for a given package as specified in the bindings file. Usually, there is only one namespace per package, but there may be more.
-     *
-     * @param packageModel     the package model
-     * @param packageNamespace the target namespace for the package
-     * @return the prefix annotations
-     */
-    private static List<Pair> getPrefixBinding(Model packageModel, Set<String> packageNamespace) {
-
-        final List<Pair> list = new ArrayList<Pair>();
+    // Each package has a single @XmlSchema, even if several schemas contribute bindings.
+    private Map<String, String> getPrefixBindings(Model packageModel, Set<String> packageNamespace,
+            String packageName, ErrorHandler errorHandler) throws SAXException {
+        final Map<String, String> bindings = new LinkedHashMap<>();
 
         // loop on existing schemas (XSD files)
         for (XSSchema schema : packageModel.schemaComponent.getSchemas()) {
@@ -186,47 +192,58 @@ public class NamespacePrefixPlugin extends Plugin {
                 continue;
             }
 
-
-            // get the prefix's name
-            String prefix = "";
+            boolean targetPrefixSet = false;
             for (BIDeclaration declaration : b.getDecls()) {
-                // get targeted prefix and targeted NS
-                String targetedPrefix = "";
-                String targetedNS = "";
-                if (declaration instanceof BIXPluginCustomization) {
-                    final BIXPluginCustomization customization = (BIXPluginCustomization) declaration;
-                    if (customization.element.getNamespaceURI().equals(Customizations.NAMESPACE_URI)) {
-                        if (!customization.element.getLocalName().equals(Customizations.PREFIX_NAME)) {
-                            throw new RuntimeException("Unrecognized element [" + customization.element.getLocalName() + "]");
-                        }
-                        targetedPrefix = customization.element.getAttribute("name");
-                        targetedNS = customization.element.getAttribute("namespaceURI");
-                        customization.markAsAcknowledged();
-                    } else if (customization.element.getNamespaceURI().equals(LegacyCustomizations.NAMESPACE_URI)) {
-                        if (!customization.element.getLocalName().equals(LegacyCustomizations.PREFIX_NAME)) {
-                            throw new RuntimeException("Unrecognized element [" + customization.element.getLocalName() + "]");
-                        }
-                        logger.warn("Please migrate your namespace in xsd / xjb from " + LegacyCustomizations.NAMESPACE_URI + " to " + Customizations.NAMESPACE_URI);
-                        targetedPrefix = customization.element.getAttribute("name");
-                        targetedNS = customization.element.getAttribute("namespaceURI");
-                        customization.markAsAcknowledged();
-                    }
+                if (!(declaration instanceof BIXPluginCustomization)) {
+                    continue;
+                }
+                final BIXPluginCustomization customization = (BIXPluginCustomization) declaration;
+                final String uri = customization.element.getNamespaceURI();
+                final String localName = customization.element.getLocalName();
+                if (!Customizations.NAMESPACE_URI.equals(uri) && !LegacyCustomizations.NAMESPACE_URI.equals(uri)) {
+                    continue;
+                }
+                if (!isCustomizationTagName(uri, localName)) {
+                    throw new RuntimeException("Unrecognized element [" + localName + "]");
+                }
+                if (LegacyCustomizations.NAMESPACE_URI.equals(uri)) {
+                    logger.warn("Please migrate your namespace in xsd / xjb from " + uri + " to " + Customizations.NAMESPACE_URI);
+                }
+                customization.markAsAcknowledged();
+                if (!customization.element.hasAttribute("name")) {
+                    continue;
                 }
 
-                if (targetedPrefix != null && !"".equals(targetedPrefix)) {
-                    if (targetedNS != null && !"".equals(targetedNS) && !targetedNS.equals(targetNS)) {
-                        list.add(new Pair(targetedNS, targetedPrefix));
-                    } else if ("".equals(prefix)) {
-                        // only take first binding as actual true binding for current targetNS (break condition used before in for loop)
-                        prefix = targetedPrefix;
-                    }
+                final String prefix = customization.element.getAttribute("name");
+                final String namespace = customization.element.hasAttribute("namespaceURI")
+                    ? customization.element.getAttribute("namespaceURI") : targetNS;
+                // Only the first accepted binding for the target namespace participates.
+                final boolean isTargetNamespace = namespace.equals(targetNS);
+                if (isTargetNamespace && targetPrefixSet) {
+                    continue;
                 }
+
+                final String previous = bindings.get(prefix);
+                if (previous != null && !previous.equals(namespace)) {
+                    final SAXParseException conflict = new SAXParseException(
+                        "Namespace prefix '" + prefix + "' is already bound to '" + previous
+                            + "' in package '" + packageName + "' and cannot be bound to '" + namespace + "'.",
+                        customization.getLocation());
+                    if (lax) {
+                        errorHandler.warning(conflict);
+                        continue;
+                    }
+                    errorHandler.error(conflict);
+                    throw conflict;
+                }
+
+                if (isTargetNamespace) {
+                    targetPrefixSet = true;
+                }
+                bindings.put(prefix, namespace);
             }
-
-            list.add(new Pair(targetNS, prefix));
         }
-
-        return list;
+        return bindings;
     }
 
     private static void addNamespacePrefix(JClass xmlNsClass, JAnnotationArrayMember members, String namespace, String prefix) {
@@ -312,24 +329,6 @@ public class NamespacePrefixPlugin extends Plugin {
         }
         catch (NoSuchFieldException e) {
             throw new RuntimeException("Unable to find 'value' field for class [" + val.getClass() + "] : " + e.getMessage(), e);
-        }
-    }
-
-    private static class Pair {
-        private final String namespace;
-        private final String prefix;
-
-        private Pair(String namespace, String prefix) {
-            this.namespace = namespace;
-            this.prefix = prefix;
-        }
-
-        public String getNamespace() {
-            return namespace;
-        }
-
-        public String getPrefix() {
-            return prefix;
         }
     }
 }

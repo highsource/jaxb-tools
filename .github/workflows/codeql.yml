@@ -49,6 +49,8 @@ jobs:
         java-version: '21'
         distribution: 'temurin'
         cache: 'maven'
+        # It does not resolve everything: let Maven CI save the cache, they use the same key
+        cache-read-only: true
 
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL

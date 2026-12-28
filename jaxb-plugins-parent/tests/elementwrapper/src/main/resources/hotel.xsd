@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- local elements have no namespace, global elements do -->
+<xs:schema
+  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+  xmlns:hotel="urn:hotel"
+  targetNamespace="urn:hotel"
+  elementFormDefault="unqualified">
+
+  <xs:element name="Rate" type="xs:string" />
+
+  <xs:element name="Hotel">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Name" type="xs:string" minOccurs="0" />
+        <xs:element name="City" type="xs:string" minOccurs="0" />
+        <xs:element name="Rates" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element ref="hotel:Rate" minOccurs="0" maxOccurs="unbounded" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

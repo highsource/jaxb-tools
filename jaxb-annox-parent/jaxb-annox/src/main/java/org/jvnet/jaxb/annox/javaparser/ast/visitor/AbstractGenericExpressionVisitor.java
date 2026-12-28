@@ -88,6 +88,7 @@ import com.github.javaparser.ast.stmt.ForStmt;
 import com.github.javaparser.ast.stmt.IfStmt;
 import com.github.javaparser.ast.stmt.LabeledStmt;
 import com.github.javaparser.ast.stmt.LocalClassDeclarationStmt;
+import com.github.javaparser.ast.stmt.LocalEnumDeclarationStmt;
 import com.github.javaparser.ast.stmt.LocalRecordDeclarationStmt;
 import com.github.javaparser.ast.stmt.ReturnStmt;
 import com.github.javaparser.ast.stmt.SwitchEntry;
@@ -667,6 +668,11 @@ public abstract class AbstractGenericExpressionVisitor<R, A> implements
 
     @Override
     public R visit(MarkdownComment n, A arg) {
+        return visitDefault(n, arg);
+    }
+
+    @Override
+    public R visit(LocalEnumDeclarationStmt n, A arg) {
         return visitDefault(n, arg);
     }
 }

@@ -1,0 +1,206 @@
+name: Release
+
+# Run by hand from the branch to release. See "Releasing" in CONTRIBUTING.md.
+#
+# SECURITY: the GPG key and passphrase and the Maven Central token are plain workflow inputs, so that
+# each committer releases with their own. GitHub does not mask inputs, and the logs of this repository
+# are public, so:
+#  - never reference them as ${{ inputs.gpg_* }} or ${{ inputs.central_* }}: the runner logs the
+#    expanded "run", "env" and "with" values. Read them from $GITHUB_EVENT_PATH instead.
+#  - keep the masking step first.
+#  - do not turn this into a reusable workflow: the runner logs the inputs of those before any step
+#    has had a chance to mask them.
+
+on:
+  workflow_dispatch:
+    inputs:
+      gpg_private_key:
+        description: 'GPG private key: output of "gpg --armor --export-secret-keys KEY_ID | base64" (do NOT enable debug logging)'
+        required: true
+        type: string
+      gpg_passphrase:
+        description: 'GPG passphrase'
+        required: true
+        type: string
+      central_username:
+        description: 'Maven Central user token: username (not needed for a dry run)'
+        required: false
+        type: string
+      central_password:
+        description: 'Maven Central user token: password (not needed for a dry run)'
+        required: false
+        type: string
+      release_version:
+        description: 'Release version (default: current version without -SNAPSHOT)'
+        required: false
+        type: string
+      next_version:
+        description: 'Next development version, ending in -SNAPSHOT (default: next patch version)'
+        required: false
+        type: string
+      dry_run:
+        description: 'Dry run: build, test and sign, but upload and push nothing'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Mask GPG and Maven Central inputs
+      run: |
+        jq -r '.inputs
+          | .gpg_private_key, .gpg_passphrase, .central_username, .central_password
+          | select(. != null and . != "")
+          | gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A")
+          | "::add-mask::\(.)"' "$GITHUB_EVENT_PATH"
+
+    - name: Check inputs
+      env:
+        RELEASE_VERSION: ${{ inputs.release_version }}
+        NEXT_VERSION: ${{ inputs.next_version }}
+        DRY_RUN: ${{ inputs.dry_run }}
+      run: |
+        fail() { echo "::error::$1"; exit 1; }
+        [[ "$GITHUB_REF_TYPE" == branch ]] || fail "Run this workflow from a branch, not from a tag"
+        [[ -z "$RELEASE_VERSION" || "$RELEASE_VERSION" =~ ^[0-9][0-9A-Za-z.-]*$ && "$RELEASE_VERSION" != *-SNAPSHOT ]] \
+          || fail "Invalid release version"
+        [[ -z "$NEXT_VERSION" || "$NEXT_VERSION" =~ ^[0-9][0-9A-Za-z.-]*-SNAPSHOT$ ]] \
+          || fail "Invalid next version: it must end in -SNAPSHOT"
+        [[ "$DRY_RUN" == true ]] \
+          || jq -e '.inputs | (.central_username // "") != "" and (.central_password // "") != ""' "$GITHUB_EVENT_PATH" > /dev/null \
+          || fail "The Maven Central username and password are required, unless this is a dry run"
+
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    # Use the JDK of the branch being released (jdk.version in pom.xml)
+    - name: Setup JDK 17 & Maven Central credentials
+      uses: actions/setup-java@v6
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        # Downloading everything gets the runner rate limited by Maven Central (HTTP 429)
+        cache: 'maven'
+        cache-read-only: true
+        server-id: ossrh-central
+        server-username-env-var: CENTRAL_USERNAME
+        server-password-env-var: CENTRAL_PASSWORD
+
+    - name: Import GPG key
+      run: |
+        jq -r '.inputs.gpg_private_key' "$GITHUB_EVENT_PATH" | tr -d '[:space:]' | base64 --decode | gpg --batch --import \
+          || { echo "::error::Cannot import the GPG key: it must be base64 encoded"; exit 1; }
+        # Fail now, and not at the end of the build, if the key and passphrase cannot sign
+        echo test | gpg --batch --pinentry-mode loopback \
+          --passphrase-file <(jq -r '.inputs.gpg_passphrase' "$GITHUB_EVENT_PATH") --detach-sign > /dev/null \
+          || { echo "::error::Cannot sign with this GPG key and passphrase"; exit 1; }
+        gpg --list-secret-keys --keyid-format long
+
+    # Find out now, and not once the build is done or the release is half way through
+    - name: Check credentials and version
+      env:
+        RELEASE_VERSION: ${{ inputs.release_version }}
+        DRY_RUN: ${{ inputs.dry_run }}
+      run: |
+        failed=
+        # Only a warning in a dry run, so that it can be done with a throwaway key and token
+        problem() {
+          if [[ "$DRY_RUN" == true ]]; then echo "::warning::$1"; else echo "::error::$1"; failed=1; fi
+        }
+
+        version=${RELEASE_VERSION:-$(python3 -c 'import xml.etree.ElementTree as e; print(e.parse("pom.xml").getroot().findtext("{*}version"))')}
+        version=${version%-SNAPSHOT}
+        ! git rev-parse -q --verify "refs/tags/$version" > /dev/null || problem "The tag $version already exists"
+
+        git push -q --dry-run origin "HEAD:$GITHUB_REF" \
+          || problem "Cannot push to $GITHUB_REF, or it has changed since the workflow started"
+
+        # Maven Central rejects the signatures of the keys it cannot find
+        fingerprint=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" && !f { f = $10 } END { print f }')
+        found=
+        for url in "https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x$fingerprint" \
+                   "https://keys.openpgp.org/vks/v1/by-fingerprint/$fingerprint"; do
+          if curl -sf --retry 3 --max-time 30 -o /dev/null "$url"; then found=1; break; fi
+        done
+        [[ -n "$found" ]] || problem "The public key of $fingerprint is not on keyserver.ubuntu.com or keys.openpgp.org"
+
+        token=$(jq -r '.inputs | "\(.central_username // ""):\(.central_password // "")" | @base64' "$GITHUB_EVENT_PATH")
+        echo "::add-mask::$token"
+        if [[ "$token" == "$(printf ':' | base64)" ]]; then
+          echo "No Maven Central token to check"
+        else
+          response="$RUNNER_TEMP/central.json"
+          status=$(printf 'Authorization: Bearer %s' "$token" | curl -s --retry 3 --max-time 30 -H @- -o "$response" -w '%{http_code}' \
+            "https://central.sonatype.com/api/v1/publisher/published?namespace=org.jvnet.jaxb&name=jaxb-tools-project&version=$version") || true
+          if [[ "$status" != 200 ]]; then
+            problem "Maven Central did not accept the username and password: use a user token (HTTP $status)"
+          elif jq -e '.published == true' "$response" > /dev/null; then
+            problem "$version is already published on Maven Central"
+          fi
+        fi
+
+        [[ -z "$failed" ]]
+
+    # Commits and tags locally only: they are pushed once everything else has succeeded
+    - name: Build, sign and upload to Maven Central
+      env:
+        RELEASE_VERSION: ${{ inputs.release_version }}
+        NEXT_VERSION: ${{ inputs.next_version }}
+        DRY_RUN: ${{ inputs.dry_run }}
+      run: |
+        git config user.name "$GITHUB_ACTOR"
+        git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"
+
+        MAVEN_GPG_PASSPHRASE=$(jq -r '.inputs.gpg_passphrase' "$GITHUB_EVENT_PATH")
+        CENTRAL_USERNAME=$(jq -r '.inputs.central_username // ""' "$GITHUB_EVENT_PATH")
+        CENTRAL_PASSWORD=$(jq -r '.inputs.central_password // ""' "$GITHUB_EVENT_PATH")
+        export MAVEN_GPG_PASSPHRASE CENTRAL_USERNAME CENTRAL_PASSWORD
+
+        args=(-DpushChanges=false)
+        [[ -z "$RELEASE_VERSION" ]] || args+=("-DreleaseVersion=$RELEASE_VERSION")
+        [[ -z "$NEXT_VERSION" ]] || args+=("-DdevelopmentVersion=$NEXT_VERSION")
+        [[ "$DRY_RUN" != true ]] || args+=("-Darguments=-DskipPublishing=true")
+
+        mvn -B -e -ntp -Psonatype-oss-release "${args[@]}" release:clean release:prepare release:perform
+
+    # The release plugin only updates the modules it releases, not the tests, samples, etc.
+    - name: Set next version in the other modules
+      id: versions
+      run: |
+        version() { git show "$1:pom.xml" | python3 -c 'import sys, xml.etree.ElementTree as e; print(e.parse(sys.stdin).getroot().findtext("{*}version"))'; }
+        old=$(version HEAD~2)
+        release=$(version HEAD~1)
+        next=$(version HEAD)
+        echo "$old -> $release -> $next"
+        [[ "$(git rev-parse "refs/tags/$release^{commit}")" == "$(git rev-parse HEAD~1)" ]]
+
+        { git grep -lF "<version>$old</version>" -- '*pom.xml' || true; } \
+          | xargs -r sed -i "s|<version>${old//./\\.}</version>|<version>$next</version>|"
+        git add -- '*pom.xml'
+        git diff --cached --quiet || git commit -q -m "post release $release -> next version = $next"
+        git log --stat=100,80,5 -3
+        echo "release=$release" >> "$GITHUB_OUTPUT"
+
+    - name: Push commits and tag
+      if: ${{ !inputs.dry_run }}
+      env:
+        RELEASE: ${{ steps.versions.outputs.release }}
+      run: |
+        git push --atomic origin "HEAD:$GITHUB_REF" "refs/tags/$RELEASE"
+        {
+          echo "### $RELEASE uploaded to Maven Central"
+          echo "It is **not public yet**: publish it on https://central.sonatype.com/publishing/deployments"
+        } >> "$GITHUB_STEP_SUMMARY"

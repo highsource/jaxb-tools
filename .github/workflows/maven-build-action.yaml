@@ -8,6 +8,9 @@ on:
   workflow_dispatch:
     ## Allow's manual runs
 
+permissions:
+  contents: read
+
 env:
   MAVEN4_VERSION: "4.0.0-rc-7"
 
@@ -63,8 +66,11 @@ jobs:
       uses: actions/upload-artifact@v7
       if: failure()
       with:
-        name: results
-        path: ${{ github.workspace }}/**/*.log
+        name: results-jdk${{ matrix.java }}
+        path: |
+          ${{ github.workspace }}/**/*.log
+          ${{ github.workspace }}/**/target/surefire-reports/*.xml
+          ${{ github.workspace }}/**/target/failsafe-reports/*.xml
         if-no-files-found: ignore
 
   build_and_test_mvn4:
@@ -99,6 +105,9 @@ jobs:
       uses: actions/upload-artifact@v7
       if: failure()
       with:
-        name: results-m4
-        path: ${{ github.workspace }}/**/*.log
+        name: results-m4-jdk${{ matrix.java }}
+        path: |
+          ${{ github.workspace }}/**/*.log
+          ${{ github.workspace }}/**/target/surefire-reports/*.xml
+          ${{ github.workspace }}/**/target/failsafe-reports/*.xml
         if-no-files-found: ignore

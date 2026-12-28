@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema
+  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+  xmlns:main="urn:shared:main"
+  targetNamespace="urn:shared:other"
+  elementFormDefault="qualified">
+
+  <xs:import namespace="urn:shared:main" schemaLocation="shared-main.xsd" />
+
+  <xs:complexType name="Other">
+    <xs:sequence>
+      <xs:element name="Tags" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element ref="main:Tag" minOccurs="0" maxOccurs="unbounded" />
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+</xs:schema>

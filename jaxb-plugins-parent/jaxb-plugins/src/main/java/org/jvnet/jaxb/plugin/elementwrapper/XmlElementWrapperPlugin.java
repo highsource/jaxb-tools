@@ -15,14 +15,17 @@ import com.sun.tools.xjc.model.CClassInfo;
 import com.sun.tools.xjc.model.CElementPropertyInfo;
 import com.sun.tools.xjc.model.CPropertyInfo;
 import com.sun.tools.xjc.model.CTypeInfo;
+import com.sun.tools.xjc.model.CTypeRef;
 import com.sun.tools.xjc.model.Model;
 import com.sun.tools.xjc.outline.ClassOutline;
 import com.sun.tools.xjc.outline.FieldOutline;
 import com.sun.tools.xjc.outline.Outline;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlElementWrapper;
+import jakarta.xml.bind.annotation.XmlNsForm;
 import org.xml.sax.ErrorHandler;
 
+import javax.xml.namespace.QName;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.FileReader;
@@ -296,12 +299,14 @@ public class XmlElementWrapperPlugin extends Plugin {
                     JAnnotationUse annotation = implField.annotate(XmlElementWrapper.class);
                     annotation.param("name", XmlElementWrapperPlugin.elementName(field.getPropertyInfo()) == null ? fieldName : XmlElementWrapperPlugin.elementName(field.getPropertyInfo()));
                     writeDebug("XmlElementWrapper(name=" + (XmlElementWrapperPlugin.elementName(field.getPropertyInfo()) == null ? fieldName : XmlElementWrapperPlugin.elementName(field.getPropertyInfo())) + ")");
+                    annotateElement(annotation, field.getPropertyInfo(), classOutline);
 
                     // Annotate the new field with the @XmlElement annotation using the field name from the
                     // wrapped type as name.
                     annotation = implField.annotate(XmlElement.class);
                     annotation.param("name", candidate.getWrappedSchemaTypeName() == null ? candidate.getFieldName() : candidate.getWrappedSchemaTypeName());
                     writeDebug("XmlElement(name=" + (candidate.getWrappedSchemaTypeName() == null ? candidate.getFieldName() : candidate.getWrappedSchemaTypeName()) + ")");
+                    annotateElement(annotation, candidate.getPropertyInfo(), classOutline);
 
                     // Find original getter and setter methods to remove.
                     methodsToRemove = new ArrayList<JMethod>();
@@ -524,6 +529,38 @@ public class XmlElementWrapperPlugin extends Plugin {
         if (debugMode) {
             System.out.println("DEBUG:" + s);
         }
+    }
+
+    /**
+     * Adds the namespace, required and nillable parameters to an @XmlElementWrapper or @XmlElement annotation, where
+     * they differ from the defaults. The default namespace depends on the class which declares the annotated field,
+     * so this follows what XJC does for its own fields (AbstractField.writeXmlElementAnnotation).
+     */
+    private static void annotateElement(JAnnotationUse annotation, CPropertyInfo property, ClassOutline declaringClass) {
+        if (!(property instanceof CElementPropertyInfo)) {
+            return;
+        }
+        CElementPropertyInfo elementProperty = (CElementPropertyInfo) property;
+        CTypeRef element = elementProperty.getTypes().get(0);
+
+        String namespace = element.getTagName().getNamespaceURI();
+        if (!namespace.equals(defaultElementNamespace(declaringClass))) {
+            annotation.param("namespace", namespace);
+        }
+        if (elementProperty.isRequired()) {
+            annotation.param("required", true);
+        }
+        if (element.isNillable()) {
+            annotation.param("nillable", true);
+        }
+    }
+
+    private static String defaultElementNamespace(ClassOutline declaringClass) {
+        if (declaringClass._package().getElementFormDefault() != XmlNsForm.QUALIFIED) {
+            return "";
+        }
+        QName typeName = declaringClass.target.getTypeName();
+        return typeName == null ? declaringClass._package().getMostUsedNamespaceURI() : typeName.getNamespaceURI();
     }
 
     protected static String elementName(CPropertyInfo property) {

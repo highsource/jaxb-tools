@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema
+  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+  xmlns:common="urn:common"
+  targetNamespace="urn:air"
+  elementFormDefault="qualified">
+
+  <xs:import namespace="urn:common" schemaLocation="common.xsd" />
+
+  <xs:element name="SearchModifiers">
+    <xs:complexType>
+      <xs:sequence>
+        <!-- wrapper in the namespace of the class, item in another one -->
+        <xs:element name="PreferredProviders" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element ref="common:Provider" maxOccurs="unbounded" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <!-- wrapper and item in another namespace, wrapper class in another package -->
+        <xs:element ref="common:Remarks" minOccurs="0" />
+        <!-- wrapper and item in the namespace of the class, both required and nillable -->
+        <xs:element name="Cabins" nillable="true">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Cabin" type="xs:string" nillable="true" maxOccurs="unbounded" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <!-- item without a namespace -->
+        <xs:element name="Notes" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Note" type="xs:string" form="unqualified" minOccurs="0" maxOccurs="unbounded" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
